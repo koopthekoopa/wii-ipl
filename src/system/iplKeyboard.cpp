@@ -51,8 +51,11 @@ namespace ipl {
         }
 
         void EventObserver::onCommand(textinput::CommandReceiver::INPUT_COMMAND command, void* data) {
-            if (command == textinput::CommandReceiver::INPUT_COMMAND_37 && ((u32*)data)[0] == 0) {
-                mpKeyboardMgr->touchFormInDisp(((u32**)data)[1][0]);
+            if (command == textinput::CommandReceiver::CMD_TOUCH_FORM_IN_DISPLAY) {
+                textinput::CommandReceiver::FormPress* pressData = (textinput::CommandReceiver::FormPress*)data;
+                if (pressData->flag == 0) {
+                    mpKeyboardMgr->touchFormInDisp(pressData->data->targetLine);
+                }
             }
         }
 
@@ -187,26 +190,27 @@ namespace ipl {
             multiArc->RegistFont(&wbf2Private);
 
             // Allocators
-            EGG::Allocator* allocator = new (heap, 4) EGG::Allocator(heap, 4);
-            nw4r::lyt::Layout::SetAllocator(allocator);
+            nw4r::lyt::Layout::SetAllocator(new (heap, 4) EGG::Allocator(heap, 4));
+            MEMAllocator* allocator = nw4r::lyt::Layout::GetAllocator();
 
+#ifdef USE_ZI8
             u8* systemDict = NULL;
             u8* oemDict = NULL;
 
-#ifdef USE_ZI8
             // Zi dictionaries
-            for (int i = 0, oemIndex = EZTX_LANG_MAX; i < EZTX_LANG_MAX; i++, oemIndex++) {
-                if (systemDict == NULL && System::getZiDicData(i) != NULL) {
-                    systemDict = System::getZiDicData(i);
+            for (int i = 0; i < EZTX_LANG_MAX; i++) {
+                if (systemDict == NULL && System::getZiSystemDicData(i) != NULL) {
+                    systemDict = System::getZiSystemDicData(i);
                 }
-                if (oemDict == NULL && System::getZiDicData(i) != NULL) {
-                    oemDict = System::getZiDicData(oemIndex);
+
+                if (oemDict == NULL && System::getZiSystemDicData(i) != NULL) {
+                    oemDict = System::getZiDicData(EZTX_LANG_MAX + i);
                 }
             }
 
-            for (int i = 0, oemIndex = EZTX_LANG_MAX; i < EZTX_LANG_MAX; i++, oemIndex++) {
-                u8* usedSystemDict = System::getZiDicData(i);
-                u8* usedOemDict = System::getZiDicData(oemIndex);
+            for (int i = 0; i < EZTX_LANG_MAX; i++) {
+                u8* usedSystemDict = System::getZiSystemDicData(i);
+                u8* usedOemDict = System::getZiDicData(EZTX_LANG_MAX + i);
 
                 if (usedSystemDict == NULL) {
                     usedSystemDict = systemDict;
@@ -221,11 +225,7 @@ namespace ipl {
 #endif  // USE_ZI8
 
             // Save data
-            textinput::extend::savedata::MemoSetting memoSettingCopy;
-            textinput::extend::savedata::MemoSetting memoSetting;
-            memoSetting = System::getSaveData()->getMemoSetting();
-            memoSettingCopy = memoSetting;
-            mSaveData = memoSettingCopy;
+            setupSaveData_();
 
             // Memo manager
             mpManager = new (heap, 4) textinput::MemoManager(allocator, multiArc, &mEvent);
@@ -269,6 +269,12 @@ namespace ipl {
             mpManager->setDestination(textinput::DST_JP);
             mpManager->setLanguage(textinput::JP);
 #endif  // JAPANESE_BUILD
+        }
+
+        inline void Manager::setupSaveData_() {
+            textinput::extend::savedata::MemoSetting memoSetting;
+            memoSetting = System::getSaveData()->getMemoSetting();
+            setSaveData_(memoSetting);
         }
 
         void Manager::init() {
@@ -623,14 +629,17 @@ namespace ipl {
 
         void Manager::doSave() {
             textinput::extend::savedata::MemoSetting newSaveData = mpManager->getSaveData();
-            textinput::extend::savedata::MemoSetting oldSaveData = mSaveData;
-            BOOL canSave = memcmp(&newSaveData, &oldSaveData, sizeof(textinput::extend::savedata::MemoSetting)) == 0 && mpSaveFile == NULL;
-
-            if (canSave) {
+            if (canSave_(newSaveData)) {
                 mSaveData = newSaveData;
                 System::getSaveData()->setMemoSetting(mSaveData);
                 mpSaveFile = System::getSaveData()->flushAsync(System::getMem2App());
             }
+        }
+        inline bool Manager::canSave_(textinput::extend::savedata::MemoSetting& saveData) {
+            textinput::extend::savedata::MemoSetting newSaveData = saveData;
+            textinput::extend::savedata::MemoSetting oldSaveData = mSaveData;
+            bool isSame = memcmp(&oldSaveData, &newSaveData, sizeof(textinput::extend::savedata::MemoSetting)) == 0;
+            return !isSame && mpSaveFile == NULL;
         }
 
         void Manager::touchFormInDisp(int unused) {

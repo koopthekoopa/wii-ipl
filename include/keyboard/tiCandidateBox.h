@@ -51,6 +51,13 @@ namespace textinput {
             // This candidate thing is a bit different from the dwarf
             class Candidates {
             public:
+#if defined(VERSION_43J)
+                typedef wchar_t Prediction[61];
+#elif defined(VERSION_43K)
+                typedef wchar_t Prediction[16];
+#else
+                typedef wchar_t Prediction[64];
+#endif
                 Candidates() : mNumCandidate(0) {}
 
                 void resetCandidate();
@@ -58,9 +65,15 @@ namespace textinput {
                 void updateCandidate();
 
             public:
-                int mNumCandidate;              // 0x00
-                wchar_t szwcPredicted[40][64];  // 0x04
+                int mNumCandidate;  // 0x00
+#if defined(VERSION_43K)
+                Prediction szwcPredicted[20];  // 0x04
+#else
+                Prediction szwcPredicted[40];  // 0x04
+#endif
             };
+
+            CandidateBoxCaller() : mpCandidateBox(NULL) {}
 
             virtual void resetCandidate();
             virtual void addCandidate(const wchar_t* wcString);
@@ -74,6 +87,7 @@ namespace textinput {
 
         class Base : public CommandSender {
         public:
+            Base(Manager* manager) : mpManager(manager), mpCandidates(NULL), mpAllocator(NULL), mbOn(false), mbInvalid(true), meLanguage(USA) {}
             virtual ~Base();
             virtual void create(MEMAllocator* allocator) override;
             virtual void init() override {}
@@ -90,7 +104,7 @@ namespace textinput {
             virtual void onClose() {}                                               // 0x40
             virtual void setOnOff(bool);                                            // 0x44
             virtual void setInvalid(bool invalid) { mbInvalid = invalid; }          // 0x48
-            virtual bool isInvalid() const;                                         // 0x4C
+            virtual bool isInvalid() const { return mbInvalid; }                    // 0x4C
             virtual void setLanguage(Language language) { meLanguage = language; }  // 0x50
 
             bool checkValidation();
@@ -108,6 +122,8 @@ namespace textinput {
 
         class EventHandler : public nw4rmanager::TiEventHandler {
         public:
+            EventHandler(LayoutByNW4R* lyt) : mpLayoutByNW4R(lyt) {}
+
             virtual void onTiEvent(gui::PaneComponent* paneComponent, u32 event, Input* input) override;  // 0x18
 
             LayoutByNW4R* mpLayoutByNW4R;  // 0xC
@@ -178,7 +194,12 @@ namespace textinput {
             void SetFocusedText(s32 pane) { mnFocusedIdx = pane; }
             s32 GetFocusedText() { return mnFocusedIdx; }
             f32 GetWidthScale_() const { return 608.0f / mfScreenWidth; }
-            f32 GetMargin_() const { return mfScreenWidth > 700.0f ? 10.0f : 20.0f; }
+            f32 GetMargin_() const {
+                if (mfScreenWidth > 700.0f)
+                    return 10.0f;
+                else
+                    return 20.0f;
+            }
             s32 GetNextPageIdx_(s32 page) const;
             s32 GetPrevPageIdx_(s32 page) const;
             s32 GetDispNum() const;
@@ -281,6 +302,11 @@ namespace textinput {
         // TODO
         class LayoutByNW4R : public Base, public nw4rmanager::Layout, public UIObj::Listener {
         public:
+            LayoutByNW4R(Manager* manager, nw4r::lyt::MultiArcResourceAccessor* resAccessor, const char* layoutBinName, EventObserver* event)
+                : Base(manager), Layout(resAccessor, layoutBinName, event), mTextArea(0, this, this), mLeftScroll(1, this, this),
+                  mRightScroll(2, this, this), mOnOffButton(3, this, this), mTextWindow(4, this, this), mEventHandler(this), mpTiString(NULL),
+                  mbActive(true) {}
+
             virtual ~LayoutByNW4R();
             virtual void create(MEMAllocator* allocator) override;
             virtual void init() override;
@@ -307,9 +333,9 @@ namespace textinput {
             virtual void changeSelect(s32);                                                  // 0x0F8
             virtual void updateDisplay();                                                    // 0x0FC
             virtual u16 getScroll() { return mTextArea.GetDispOffset(); }                    // 0x100
-            virtual bool isInScroll();                                                       // 0x104
+            virtual bool isInScroll() { return mTextArea.IsScrolling(); }                    // 0x104
             virtual void setActive(bool active);                                             // 0x108
-            virtual bool isActive() const;                                                   // 0x10C
+            virtual bool isActive() const { return mbActive; }                               // 0x10C
             virtual void setSelectedTextPane(int pane) { mTextArea.SetSelectedText(pane); }  // 0x110
             virtual void setFocusedTextPane(int pane) { mTextArea.SetFocusedText(pane); }    // 0x114
             virtual int getFocusedTextPane() { return mTextArea.GetFocusedText(); }          // 0x118
@@ -323,17 +349,21 @@ namespace textinput {
             void onReleasedShift();
             void startTurnOn(bool);
 
+            UITextArea* getTextArea() { return &mTextArea; }
+
+            bool isPredictTurning() const { return mOnOffButton.IsTurning(); }
+
         private:
             void createAnmPane_(MEMAllocator* allocator);
 
-            EventHandler mEventHandler;
+            EventHandler mEventHandler;       // 0x0D0
             tistring::Decolated* mpTiString;  // 0x0E0
             UITextArea mTextArea;             // 0x0E4
-            UIButton mLeftScroll;
-            UIButton mRightScroll;
-            UIOnOffButton mOnOffButton;  // 0x32C
-            UITextWindow mTextWindow;
-            bool mbActive;
+            UIButton mLeftScroll;             // 0x2EC
+            UIButton mRightScroll;            // 0x30C
+            UIOnOffButton mOnOffButton;       // 0x32C
+            UITextWindow mTextWindow;         // 0x3FC
+            bool mbActive;                    // 0x41C
         };
 
         class CandidateTextAnmPane : public nw4rmanager::AnmPane {
@@ -385,7 +415,15 @@ namespace textinput {
 
             virtual void onAnmEvent(AnmPaneEvent paneEvent) override;  // 0x10
         };
+
+        class Sample : public LayoutByNW4R {
+        public:
+            Sample(Manager* manager, nw4r::lyt::MultiArcResourceAccessor* resAccessor, const char* layoutBinName, EventObserver* event)
+                : LayoutByNW4R(manager, resAccessor, layoutBinName, event) {}
+        };
     }  // namespace candidatebox
+
+    typedef candidatebox::LayoutByNW4R CandidateBox;
 }  // namespace textinput
 
 #endif  // TEXTINPUT_CANDIDATE_BOX_H

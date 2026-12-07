@@ -110,6 +110,10 @@ namespace ipl {
             void endMgr() { baseMgr()->end(); }
 
         private:
+            void setSaveData_(textinput::extend::savedata::MemoSetting saveData) { mSaveData = saveData; }
+            void setupSaveData_();
+            bool canSave_(textinput::extend::savedata::MemoSetting& saveData);
+
             textinput::MemoManager* mpManager;  // 0x04
             EventObserver mEvent;               // 0x08
             State mState;                       // 0x10

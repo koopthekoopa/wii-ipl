@@ -499,17 +499,17 @@ namespace ipl {
          * @return Dictionary data for ZI.
          * @note For builds that do not use ZI8, do not use this.
          */
-        static u8* getZiDicData(int i) { return smArg.mZiDicData.sys[i]; }
+        static u8* getZiDicData(u32 i) { return smArg.mZiDicData.all[i]; }
         /**
          * @return System dictionary data for ZI.
          * @note For builds that do not use ZI8, do not use this.
          */
-        static u8* getZiSystemDicData(int i) { return smArg.mZiDicData.sys[i]; }
+        static u8* getZiSystemDicData(u32 i) { return smArg.mZiDicData.sys[i]; }
         /**
          * @return OEM (Nintendo) dictionary data for ZI.
          * @note For builds that do not use ZI8, do not use this.
          */
-        static u8* getZiOemDicData(int i) { return smArg.mZiDicData.oem[i]; }
+        static u8* getZiOemDicData(u32 i) { return smArg.mZiDicData.oem[i]; }
 
         /*==============================*/
         /*              MII             */

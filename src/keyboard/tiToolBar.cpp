@@ -182,7 +182,7 @@ namespace textinput {
                             }
                             break;
                         }
-                        case ANM_07:
+                        case ANM_08:
                         case ANM_11: {
                             pane->changeAnimation(ANM_09);
                             break;
@@ -381,7 +381,7 @@ namespace textinput {
                 if (pane != NULL) {
                     switch (event) {
                         case ON_TRIG: {
-                            if ((input->field_0x0C & 0x800)) {
+                            if (input->trig & WPAD_BUTTON_A) {
                                 pane->onAnmEvent(nw4rmanager::AnmPane::PE_0);
                             }
                             break;
@@ -398,7 +398,7 @@ namespace textinput {
                         }
                     }
                 }
-                if (event == ON_TRIG && (input->field_0x0C & 0x800)) {
+                if (event == ON_TRIG && (input->trig & WPAD_BUTTON_A)) {
                     if (util::strcmp(tmp, "P_BT_confirm")) {
                         mpLayoutByNW4R->onOK();
                     } else if (util::strcmp(tmp, "P_BT_cancel")) {

@@ -1029,12 +1029,12 @@ src/keyboard/tiSignWindow.cpp:
 	.sdata      start:0x816C6B00 end:0x816C6B08
 
 src/keyboard/tiString.cpp:
-	.text       start:0x814317D8 end:0x81432D64
+	.text       start:0x814317D8 end:0x81432C1C
 	.data       start:0x8168FD98 end:0x8168FEB8
 
 src/keyboard/tiAtokString.cpp:
 	.bss        start:0x810C65F0 end:0x810CAE10
-	.text       start:0x81432D64 end:0x814356EC
+	.text       start:0x81432C1C end:0x814356EC
 	.data       start:0x8168FEB8 end:0x81690000
 
 src/keyboard/tiTextDrawer.cpp:
@@ -1105,7 +1105,7 @@ src/keyboard/MyTiInputForm.cpp:
 
 src/keyboard/MyTiLetterForm.cpp:
 	.text       start:0x81444DA0 end:0x81445B48
-	.rodata     start:0x8163FA80 end:0x8163FD50
+	.rodata     start:0x8163FA80 end:0x8163FD90
 	.data       start:0x816990E0 end:0x81699558
 	.sdata2     start:0x816C45C0 end:0x816C45E0
 	.sdata      start:0x816C6C28 end:0x816C6C70
@@ -1125,14 +1125,14 @@ src/keyboard/tiGUIManager.cpp:
 
 src/keyboard/tiHKBManager.cpp:
 	.bss        start:0x810CB3D8 end:0x810CB4E0
-	.text       start:0x81447930 end:0x814490D4
+	.text       start:0x81447930 end:0x81449114
 	.ctors      start:0x81636420 end:0x81636424
 	.data       start:0x81699760 end:0x81699778
 
 src/keyboard/tiHwKeyboard.cpp:
 	.bss        start:0x810CB4E0 end:0x810CB4F0
-	.text       start:0x814490D4 end:0x8144A308
-	.rodata     start:0x8163FD50 end:0x8163FE40
+	.text       start:0x81449114 end:0x8144A308
+	.rodata     start:0x8163FD90 end:0x8163FE40
 	.data       start:0x81699778 end:0x81699898
 	.sdata2     start:0x816C4608 end:0x816C4618
 	.sdata      start:0x816C6C70 end:0x816C6C78
@@ -4122,21 +4122,25 @@ libs/RVL_SDK/src/usbcmn/puh_ker_tsk.c:
 libs/RVL_SDK/src/kbd/kbd_lib.c:
 	.bss        start:0x811BFCE0 end:0x811C0C60
 	.text       start:0x8161C258 end:0x8161D884
-	.data       start:0x816C2110 end:0x816C2168
+	.data       start:0x816C2110 end:0x816C21F0
 	.sdata      start:0x816C7CC8 end:0x816C7CD0
 	.sbss       start:0x816C8E60 end:0x816C8E70
 
 libs/RVL_SDK/src/kbd/kbd_lib_map_jp.c:
 	.text       start:0x8161D884 end:0x8161D8DC
-	.data       start:0x816C2168 end:0x816C29D0
+	.data       start:0x816C21F0 end:0x816C29D0
+
+libs/RVL_SDK/src/kpr/kpr_init.c:
+	.text       start:0x8161D8DC end:0x8161D8EC
+	.sbss       start:0x816C8E70 end:0x816C8E78
 
 libs/RVL_SDK/src/kpr/kpr_lib.c:
-	.text       start:0x8161D8DC end:0x8161E2B4
+	.text       start:0x8161D8EC end:0x8161E2B4
 	.rodata     start:0x81662DE8 end:0x81663968
 	.data       start:0x816C29D0 end:0x816C2A48
 	.sdata2     start:0x816C5090 end:0x816C5098
 	.sdata      start:0x816C7CD0 end:0x816C7CD8
-	.sbss       start:0x816C8E70 end:0x816C8E80
+	.sbss       start:0x816C8E78 end:0x816C8E80
 
 libs/RVL_SDK/src/usbkbd/usb_kbd.c:
 	.bss        start:0x811C0C60 end:0x811C0C80

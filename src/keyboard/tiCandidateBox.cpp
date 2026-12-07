@@ -185,9 +185,10 @@ namespace textinput {
         }
 
         void CandidateBoxCaller::Candidates::updateCandidate() {
+            Prediction* predictions = szwcPredicted;
             for (u32 i = 0; i < mNumCandidate; i++) {
                 // U+0020 Space, U+3000 Ideographic Space
-                if (szwcPredicted[i][0] == L' ' || szwcPredicted[i][0] == L'　') {
+                if (predictions[i][0] == L' ' || predictions[i][0] == L'　') {
                     // U+E057 Private Use Area
                     szwcPredicted[i][0] = 0xE057;
                 }
@@ -250,7 +251,6 @@ namespace textinput {
         }
 
         void Base::updateCandidate() {
-            // NONMATCHING
             if (mpCandidates != NULL) {
                 mpCandidates->updateCandidate();
             }
@@ -258,22 +258,18 @@ namespace textinput {
 
         void Base::setOnOff(bool on) {
             mbOn = on;
-            // TODO - ???
-            struct {
-                int arg1;
-                bool arg2;
-            } unknown;
-            sendCommand(31, &unknown);
-            unknown.arg2 = on;
-            sendCommand(29, &unknown);
+
+            CommandReceiver::ChangePredictMode prdcMode;
+            sendCommand(CommandReceiver::CMD_GET_PREDICT_MODE, &prdcMode);
+            prdcMode.bPredictEnabled = on;
+            sendCommand(CommandReceiver::CMD_SET_PREDICT_MODE, &prdcMode);
         }
 
         void Base::updateFromReceiver(u32 cmd, void* data) {
-            // TODO - enum
-            if ((int)cmd == 34) {
+            if ((int)cmd == CommandReceiver::CMD_SET_CANDIDATES_INVALID) {
                 setInvalid(*reinterpret_cast<bool*>(data));
             }
-            if ((int)cmd == 35) {
+            if ((int)cmd == CommandReceiver::CMD_GET_CANDIDATES_INVALID) {
                 *reinterpret_cast<bool*>(data) = isInvalid();
             }
         }
@@ -281,21 +277,21 @@ namespace textinput {
         bool Base::checkValidation() {
             bool ok = true;
             if (meLanguage == KR) {
-                if (mpManager->getToolBar()->isQwerty() || mpManager->getCellPhoneKeyboard()->getInputType() != keyboard::pctype::Base::IT_03) {
+                if (mpManager->getToolBar()->isQwerty() || mpManager->getCellPhoneKeyboard()->getInputType() != keyboard::pctype::Base::IM_03) {
                     ok = false;
                 }
             } else if (meLanguage == CN) {
                 if (mpManager->getToolBar()->isQwerty()) {
-                    if (mpManager->getPCKeyboard()->getTranslateMode() == keyboard::pctype::Base::TM_00) {
+                    if (mpManager->getPCKeyboard()->getTranslateMode() == keyboard::pctype::Base::TM_DIRECT) {
                         ok = false;
                     }
                 } else {
-                    if (mpManager->getCellPhoneKeyboard()->getInputType() != keyboard::pctype::Base::IT_04) {
+                    if (mpManager->getCellPhoneKeyboard()->getInputType() != keyboard::pctype::Base::IM_04) {
                         ok = false;
                     }
                 }
             } else {
-                if (!mpManager->getToolBar()->isQwerty() && mpManager->getCellPhoneKeyboard()->getInputType() == keyboard::pctype::Base::IT_01) {
+                if (!mpManager->getToolBar()->isQwerty() && mpManager->getCellPhoneKeyboard()->getInputType() == keyboard::pctype::Base::IM_01) {
                     ok = false;
                 }
             }
@@ -505,7 +501,7 @@ namespace textinput {
 
         void LayoutByNW4R::changeSelectEmpty_compatible() {
             mgr()->getInputForm()->setCursorSelectFlg(false);
-            sendCommand(0x17, NULL);
+            sendCommand(CommandReceiver::CMD_CLEAR_PREDICTED_IDX, NULL);
             setSelectedTextPane(-1);
             setFocusedTextPane(-1);
         }
@@ -513,7 +509,7 @@ namespace textinput {
         void LayoutByNW4R::changeSelect(s32 pane) {
             mgr()->getInputForm()->setCursorSelectFlg(true);
             u32 p = (u16)pane;
-            sendCommand(0x16, &p);
+            sendCommand(CommandReceiver::CMD_SET_PREDICTED_IDX, &p);
             setSelectedTextPane(pane);
             setFocusedTextPane(pane);
         }
@@ -673,7 +669,7 @@ namespace textinput {
             mbActive = active;
             if (meLanguage == CN || meLanguage == KR) {
                 mpManager->getPCKeyboard()->setLangKeyActive(active);
-                mpManager->getCellPhoneKeyboard()->vt_0x68(active);
+                mpManager->getCellPhoneKeyboard()->setLangKeyActive(active);
             }
         }
 
@@ -692,7 +688,7 @@ namespace textinput {
                         mgr()->getInputForm()->setCursorSelectFlg(false);
                         s32 arg = (u16)getFocusedTextPane();
                         mpEventObserver->onSE(sound::SE_CHAR_DECIDE);
-                        sendCommand(0x15, &arg);
+                        sendCommand(CommandReceiver::CMD_COMMIT_PREDICTED, &arg);
                     }
                     break;
                 case 0x102:
@@ -902,9 +898,6 @@ namespace textinput {
             mpTextsPane = NULL;
         }
 
-// HACK: Is there a way to automatically get the compiler to not pool this?
-#pragma push
-#pragma pool_data off
         void UITextArea::Create(nw4rmanager::Layout* layout) {
             // These could have been static...
             const char* textPanes[NUM_PANES] = {
@@ -931,7 +924,6 @@ namespace textinput {
             mSize = mpTextBoxPane[0]->getTextPane()->GetFontSize();
             mpTextAreaPane->setListener(this);
         }
-#pragma pop
 
         void UITextArea::Init() {
             for (u32 i = 0; i < NUM_PANES; i++) {
@@ -966,13 +958,17 @@ namespace textinput {
             f32 fontSizeWidth = pTextBox->GetFontSize().width;
             f32 charSpace = pTextBox->GetCharSpace();
             f32 acc = 0.0f;
-            for (int i = 0; text[i] != L'\0'; i++) {
+
+            for (const wchar_t* currText = text; *currText != L'\0'; currText++) {
                 acc += charSpace;
-                acc += f->GetCharWidth(text[i]);
+                acc += f->GetCharWidth(*currText);
             }
-            return acc * (fontSizeWidth / f->GetWidth()) + 0.01f;
+            return 0.01f + acc * (fontSizeWidth / f->GetWidth());
         }
 
+        static f32 calcStringWidth_(nw4r::lyt::TextBox* pTextBox) {
+            return calcStringWidth(pTextBox->GetString(), pTextBox);
+        }
         static f32 calcStringWidth(nw4r::lyt::TextBox* pTextBox) {
             if (pTextBox == NULL) {
                 return 0.0f;
@@ -981,10 +977,7 @@ namespace textinput {
         }
 
         void UITextArea::CalcPaneLocate_() {
-            // NONMATCHING - only regswaps, hopefully
-            // The calcStringWidth inline may be partially responsible,
-            // so looking into the smaller functions utilizing that inline
-            // might be simpler (GetNextPageIdx / GetPrevPageIdx)
+            // NONMATCHING - regswaps only
             f32 widthScale = GetWidthScale_();
             f32 margin = GetMargin_();
             f32 xOffset = mfXOffset;
@@ -993,7 +986,7 @@ namespace textinput {
             f32 areaPaneWidth = mpTextAreaPane->getPane()->GetSize().width;
             s32 selectedIdx = GetSelectedTextIdx();
 
-            for (int i = 0; i < (int)NUM_PANES; i++) {
+            for (int i = 0; i < NUM_PANES; i++) {
                 nw4r::lyt::TextBox* textPane = mpTextBoxPane[i]->getTextPane();
                 nw4r::lyt::Bounding* boundPane = mpBoundingPane[i]->getBoundPane();
                 nw4r::lyt::Size sz1 = textPane->GetSize();
@@ -1029,12 +1022,12 @@ namespace textinput {
                 f32 stringWidth = calcStringWidth(textPane);
                 textPane->SetSize(nw4r::lyt::Size(stringWidth, sz2.height));
                 boundPane->SetSize(nw4r::lyt::Size(stringWidth * widthScale, sz2.height));
+                f32 scaledWidth = stringWidth * widthScale;
 
                 xOffset -= margin;
-                xOffset -= stringWidth * widthScale;
+                xOffset -= scaledWidth;
 
-                stringWidth *= widthScale;
-                f32 x = stringWidth / 2.0f + (areaPaneXOffset + xOffset);
+                f32 x = scaledWidth / 2.0f + (areaPaneXOffset + xOffset);
                 textPane->SetTranslate(nw4r::math::VEC2(x, 0.0f));
                 boundPane->SetTranslate(nw4r::math::VEC2(x, 0.0f));
 
@@ -1063,13 +1056,21 @@ namespace textinput {
 
                 textPane->SetString(mpCandidates->szwcPredicted[offsetIdx]);
                 textPane->SetVisible(true);
-                nw4r::lyt::Size sz2 = textPane->GetSize();
-                f32 stringWidth = calcStringWidth(textPane);
+                nw4r::lyt::Size sz2(textPane->GetSize());
+
+                // TODO: Bit of a hack, but matching
+                f32 stringWidth;
+                if (textPane == NULL)
+                    stringWidth = 0.0f;
+                else
+                    stringWidth = calcStringWidth_(textPane);
+
                 textPane->SetSize(nw4r::lyt::Size(stringWidth, sz2.height));
                 boundPane->SetSize(nw4r::lyt::Size(stringWidth * widthScale, sz2.height));
 
-                stringWidth *= widthScale;
-                f32 x = stringWidth / 2.0f + (areaPaneXOffset + xOffset);
+                f32 scaledWidth = stringWidth * widthScale;
+
+                f32 x = scaledWidth / 2.0f + (areaPaneXOffset + xOffset);
                 textPane->SetTranslate(nw4r::math::VEC2(x, 0.0f));
                 boundPane->SetTranslate(nw4r::math::VEC2(x, 0.0f));
 
@@ -1077,13 +1078,13 @@ namespace textinput {
                     mpTextAnmPane[i]->onAnmEvent(nw4rmanager::AnmPane::PE_1);
                 }
                 xOffset += margin;
-                xOffset += stringWidth;
+                xOffset += scaledWidth;
                 offsetIdx++;
                 if (xOffset <= 0.0f) {
                     mpTextAnmPane[i]->onAnmEvent(nw4rmanager::AnmPane::PE_5);
                 }
                 i++;
-                if (i >= (int)NUM_PANES) {
+                if (i >= NUM_PANES) {
                     i = 0;
                 }
             }
@@ -1151,7 +1152,6 @@ namespace textinput {
         }
 
         void UITextArea::Draw(const nw4r::lyt::DrawInfo& drawInfo) {
-            // NONMATCHING
             s32 selected = GetSelectedPaneIdx();
             if (!IsScrolling()) {
                 for (u32 i = 0; i < NUM_PANES; i++) {
@@ -1162,25 +1162,35 @@ namespace textinput {
             }
 
             nw4r::ut::Rect r = mpTextAreaPane->getPane()->GetPaneRect(drawInfo);
-            // TODO - These vectors are zero-initialized using GPRs first...
-            nw4r::math::VEC3 v1;
-            nw4r::math::VEC3 v2;
-            v1.x = r.left;
-            v1.y = r.top;
-            v2.x = r.right;
-            v2.y = r.bottom;
-            MTXMultVec(mpTextAreaPane->getTextPane()->GetGlobalMtx(), v1, v1);
-            MTXMultVec(mpTextAreaPane->getTextPane()->GetGlobalMtx(), v2, v2);
+
+            Vec leftTop = {};
+            leftTop.x = r.left;
+            leftTop.y = r.top;
+            Vec rightBottom = {};
+            rightBottom.x = r.right;
+            rightBottom.y = r.bottom;
+            MTXMultVec(mpTextAreaPane->getTextPane()->GetGlobalMtx(), &leftTop, &leftTop);
+            MTXMultVec(mpTextAreaPane->getTextPane()->GetGlobalMtx(), &rightBottom, &rightBottom);
             u32 left, top, wd, ht;
             GXGetScissor(&left, &top, &wd, &ht);
-            // TODO - These floats need to be stored to the stack
-            f32 f3 = v1.x + mfScreenWidth / 2.0f;
-            f3 += f3 * (640.0f / mfScreenWidth - 1.0f);
-            f32 f2 = (640.0f / mfScreenWidth) * (v2.x - v1.x);
-            GXSetScissor(f3, top, f2, ht);
+
+            // TODO: There might be an actual struct this corresponds to?
+            struct {
+                f32 vpLeft;
+                f32 vpTop;
+                f32 vpWd;
+                f32 vpHt;
+                f32 vpNearz;
+                f32 vpFarz;
+            } dims;
+            f32 screenScale = 640.0f / mfScreenWidth;
+            f32 centerX = leftTop.x + mfScreenWidth / 2.0f;
+            dims.vpLeft = centerX + centerX * (screenScale - 1.0f);
+            dims.vpWd = screenScale * (rightBottom.x - leftTop.x);
+            GXSetScissor(dims.vpLeft, top, dims.vpWd, ht);
             mpTextsPane->getPane()->Draw(drawInfo);
             if (!IsScrolling()) {
-                GXSetScissor(left, top, (f2 + f3) - left, ht);
+                GXSetScissor(left, top, (dims.vpWd + dims.vpLeft) - left, ht);
                 for (u32 i = 0; i < NUM_PANES; i++) {
                     if (i == selected || mpTextAnmPane[i]->getState() == ANM_FocusOut) {
                         mpTextBoxPane[i]->getPane()->SetVisible(true);
@@ -1192,7 +1202,7 @@ namespace textinput {
         }
 
         s32 UITextArea::GetNextPageIdx_(s32 idx) const {
-            // NONMATCHING - only regswaps, hopefully
+            // NONMATCHING - regswaps only
             f32 areaPaneWidth = mpTextAreaPane->getPane()->GetSize().width;
 
             nw4r::lyt::TextBox* textBox = mpTextBoxPane[0]->getTextPane();
@@ -1216,7 +1226,7 @@ namespace textinput {
         }
 
         s32 UITextArea::GetPrevPageIdx_(s32 idx) const {
-            // NONMATCHING - only regswaps, hopefully
+            // NONMATCHING - regswaps only
             f32 areaPaneWidth = mpTextAreaPane->getPane()->GetSize().width;
 
             nw4r::lyt::TextBox* textBox = mpTextBoxPane[0]->getTextPane();
@@ -1258,7 +1268,7 @@ namespace textinput {
                 }
             }
 
-            mScrollAnimation.startAnm(this, 0.0f, -acc, 15.0f, this);
+            mScrollAnimation.startAnm(0.0f, -acc, 15.0f, this, reinterpret_cast<void*>(steps));
         }
 
         void UITextArea::StartScrollToIdx(s32 idx) {
@@ -1281,7 +1291,7 @@ namespace textinput {
             }
 
             s32 diff = idx - mnBaseIdx;
-            mScrollAnimation.startAnm(this, mfXOffset, acc, 15.0f, reinterpret_cast<void*>(diff));
+            mScrollAnimation.startAnm(mfXOffset, acc, 15.0f, this, reinterpret_cast<void*>(diff));
         }
 
         void UITextArea::StartRightPageScroll() {
@@ -1321,7 +1331,7 @@ namespace textinput {
                 while (idx < i) {
                     i = GetPrevPageIdx_(i);
                 }
-                StartScrollPageToIdx(i);
+                StartScrollToIdx(i);
             }
         }
 
@@ -1392,7 +1402,7 @@ namespace textinput {
         }
 
         void UITextArea::onAnmEvent(AnmEvent ev, void* data) {
-            if (ev == AE_1) {
+            if (ev == AE_End) {
                 s32 dat = reinterpret_cast<s32>(data);
                 if (mnBaseIdx + dat < 0) {
                     ChangeBaseIdx_(0);
@@ -1404,15 +1414,14 @@ namespace textinput {
         }
 
         void UITextArea::onGUIEvent(gui::PaneComponent& component, u32 event, nw4rmanager::TiEventHandler::Input* input) {
-            // TODO event enum?
-            if (mgr()->isInScroll() && event != 1 && event != 0) {
+            if (mgr()->isInScroll() && event != ON_LEFT && event != ON_POINT) {
                 return;
             }
-            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == 1) {
+            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == ON_LEFT) {
                 if (!mgr()->isInvalid()) {
                     switch (event) {
-                        case 4:
-                            if (input->field_0x0C == 0x800) {
+                        case ON_TRIG:
+                            if (input->trig == WPAD_BUTTON_A) {
                                 s32 idx = GetSelectedPaneIdx();
                                 if (mnFocusedIdx >= 0 && idx >= 0) {
                                     mpTextBoxPane[idx]->init();
@@ -1422,7 +1431,7 @@ namespace textinput {
                                 }
                             }
                             break;
-                        case 0:
+                        case ON_POINT:
                             if (&component == mpTextAreaPane) {
                                 mbOnTextArea = true;
                                 for (int i = 0; i < NUM_PANES; i++) {
@@ -1442,7 +1451,7 @@ namespace textinput {
                                 }
                             }
                             break;
-                        case 1:
+                        case ON_LEFT:
                             if (&component == mpTextAreaPane) {
                                 mbOnTextArea = false;
                                 for (int i = 0; i < NUM_PANES; i++) {
@@ -1557,14 +1566,14 @@ namespace textinput {
 
         void UIButton::onGUIEvent(gui::PaneComponent& component, u32 event, nw4rmanager::TiEventHandler::Input* input) {
             // TODO event enum?
-            if (mgr()->isInScroll() && event != 1 && event != 0) {
+            if (mgr()->isInScroll() && event != ON_LEFT && event != ON_POINT) {
                 return;
             }
-            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == 1) {
+            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == ON_LEFT) {
                 if (!mgr()->isInvalid()) {
                     switch (event) {
-                        case 4:
-                            if (input->field_0x0C == 0x800) {
+                        case ON_TRIG:
+                            if (input->trig == WPAD_BUTTON_A) {
                                 mpButtonAnmPane->onAnmEvent(nw4rmanager::AnmPane::PE_0);
                                 if (getID() == 1) {
                                     mgr()->onLeftPageScroll();
@@ -1573,9 +1582,9 @@ namespace textinput {
                                 }
                             }
                             break;
-                        case 2:
-                            if (input->field_0x10 == 0x800 && !(input->field_0x0C & 0x800) &&
-                                component.getFlightDuration(input->field_0x00) % 20 != 0) {
+                        case ON_MOVE:
+                            if (input->hold == WPAD_BUTTON_A && !(input->trig & WPAD_BUTTON_A) &&
+                                component.getFlightDuration(input->chan) % 20 != 0) {
                                 mpButtonAnmPane->onAnmEvent(nw4rmanager::AnmPane::PE_0);
                                 if (getID() == 1) {
                                     mgr()->onLeftPageScroll();
@@ -1584,10 +1593,10 @@ namespace textinput {
                                 }
                             }
                             break;
-                        case 1:
+                        case ON_LEFT:
                             mpButtonAnmPane->onAnmEvent(nw4rmanager::AnmPane::PE_2);
                             break;
-                        case 0:
+                        case ON_POINT:
                             mpButtonAnmPane->onAnmEvent(nw4rmanager::AnmPane::PE_1);
                             riseEvent(0, reinterpret_cast<void*>(4));
                             break;
@@ -1668,10 +1677,10 @@ namespace textinput {
 
         void UIOnOffButton::onGUIEvent(gui::PaneComponent& component, u32 event, nw4rmanager::TiEventHandler::Input* input) {
             // TODO event enum?
-            if (mgr()->isInScroll() && event != 1 && event != 0) {
+            if (mgr()->isInScroll() && event != ON_LEFT && event != ON_POINT) {
                 return;
             }
-            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == 1) {
+            if (!mgr()->searchAnmPane("W_predictWindow")->isInAnimation() || event == ON_LEFT) {
                 OnOffAnmPane* p;
                 if (&component == mpOnBoundPane) {
                     p = mpOnAnmPane;
@@ -1679,15 +1688,15 @@ namespace textinput {
                     p = mpOffAnmPane;
                 }
                 switch (event) {
-                    case 4:
-                        if (input->field_0x0C & 0x800) {
+                    case ON_TRIG:
+                        if (input->trig & WPAD_BUTTON_A) {
                             mgr()->onOnOffButton(true);
                         }
                         break;
-                    case 1:
+                    case ON_LEFT:
                         p->onAnmEvent(nw4rmanager::AnmPane::PE_2);
                         break;
-                    case 0:
+                    case ON_POINT:
                         p->onAnmEvent(nw4rmanager::AnmPane::PE_1);
                         riseEvent(0, reinterpret_cast<void*>(4));
                         break;
