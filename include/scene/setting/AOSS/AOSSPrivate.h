@@ -24,13 +24,13 @@ enum {
     NEGOTIATION_CMD_UNKPROTOCOL_INFO = 0x0a,
 };
 
-typedef enum {
+enum {
     NEGOTIATION_STATE_ERR = -1,
     NEGOTIATION_STATE_UNK0 = 0,
     NEGOTIATION_STATE_KEY_TRANSFER = 1,
     NEGOTIATION_STATE_REBOOTING_STACK = 2,
     NEGOTIATION_STATE_DONE = 100,
-} AOSSi_NegotiationSetupState;
+};
 
 enum {
     NEGOTIATION_MSG_LOAD_ENCKEY = 0x1000,
@@ -49,6 +49,28 @@ enum {
     AOSS_MODE_AES = 0b01000,
     AOSS_MODE_ALL = (AOSS_MODE_WEP40 | AOSS_MODE_WEP104 | AOSS_MODE_TKIP | AOSS_MODE_AES),
     AOSS_MODE_ENC_SUPPORTED = 0b10000,
+};
+
+enum {
+    AOSS_ERROR_UNINIT = 0,
+    AOSS_ERROR_OK,
+    AOSS_ERROR_ALLOC,
+    AOSS_ERROR_MSG0_BUILDFAIL,
+
+    AOSS_ERROR_UNK_FAIL_11 = 11,
+    AOSS_ERROR_SET_IPADDR_FAIL,
+
+    AOSS_ERROR_RETRIES_EXCEEDED_SETUP = 15,
+    AOSS_ERROR_RETRIES_EXCEEDED_KEYTRANSFER,
+    AOSS_ERROR_RETRIES_EXCEEDED_OTHER,
+    AOSS_ERROR_CRC_MISMATCH,
+    AOSS_ERROR_WEP40_UNSUPPORTED,
+    AOSS_ERROR_ROUTER_FAIL_20,
+    AOSS_ERROR_ROUTER_FAIL_21,
+    AOSS_ERROR_ROUTER_FAIL_22,
+    AOSS_ERROR_ROUTER_FAIL_23_UNUSED,
+    AOSS_ERROR_ROUTER_FAIL_OTHER,
+    AOSS_ERROR_NEGOTIATEFAIL = 0x1000,
 };
 
 typedef struct {
@@ -91,12 +113,6 @@ typedef struct {
     u32 netmask;                 // 0x14
     s8 unk_0x18;                 // 0x18
     u8 prodInfoDataType;         // 0x19
-    u8 unk_0x1a;                 // 0x1a
-    u8 unk_0x1b;                 // 0x1b
-    u8 unk_0x1c;                 // 0x1c
-    u8 unk_0x1d;                 // 0x1d
-    u8 unk_0x1e;                 // 0x1e
-    u8 unk_0x1f;                 // 0x1f
 } AOSSiInternalState;
 typedef struct {
     u32 unk_0x00;      // 0x00
@@ -192,7 +208,7 @@ extern u8 AOSSi_wepNegotiationKey[104];  // they made it 104 bytes instead of 10
 extern u32 AOSSi_CRC32Table[0x100];
 
 extern AOSS_Struct8C* AOSSi_packetBuf;                // lbl_81698C8C
-extern int AOSSi_soStarted;                           // lbl_81698C88
+extern int AOSSi_soStarted;                           //` lbl_81698C88
 extern u32 AOSSi_error;                               // lbl_81698C84
 extern int AOSSi_allowEnc;                            // lbl_81698C80
 extern AOSSi_MessageIdent AOSSi_sentMessageIdent;     // lbl_81698C78
@@ -239,6 +255,8 @@ inline void AOSSi_Send(int s, AOSSiSOPacket* packet, SOSockAddrIn* sendDest, u16
     totalSize = AOSSi_SetupPacketHeader(s, packet, negotiationPhase, dataSize, encMode, crc32, encMsgIdent);
     AOSSi_SendTo(s, packet, sendDest, totalSize, overrideAddr);
 }
+
+void AOSSi_InitCRC32Table(undefined4 _, u32* randBuf);
 
 #ifdef __cplusplus
 }

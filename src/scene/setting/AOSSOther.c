@@ -15,19 +15,9 @@
 #include <revolution/wd.h>
 
 #include <string.h>
-void AOSSi_InitCRC32Table(undefined4 _, u32* randBuf);
 
 inline u32 AOSSi_CRC32Step(u32 curr, u8 data) {
     return (curr >> 8) ^ AOSSi_CRC32Table[(u8)(curr ^ data)];
-}
-inline u32 AOSSi_CRC32(s32 dataSize, u8* data) {
-    s32 i;
-    u32 curr = 0xFFFFFFFF;
-    AOSSi_InitCRC32Table(0, AOSSi_CRC32Table);
-    for (i = 0; i < dataSize; i++) {
-        curr = AOSSi_CRC32Step(curr, data[i]);
-    }
-    return curr ^ 0xFFFFFFFF;
 }
 inline u32 AOSSi_CRC32_UnsignedSize(u32 dataSize, void* data) {
     s32 i;
@@ -63,7 +53,7 @@ inline int AOSSi_SendNegotiationMsg0Inner(AOSSi_MessageIdent* msgIdent, int s, A
 
     packetDataScratch = (AOSSi_ChunkedPacketData*)AOSSi_Alloc(0x210);
     if (packetDataScratch == NULL) {
-        AOSSi_error = 2;
+        AOSSi_error = AOSS_ERROR_ALLOC;
         return -1;
     }
     memset(packetDataScratch, 0, 0x210);
@@ -74,7 +64,7 @@ inline int AOSSi_SendNegotiationMsg0Inner(AOSSi_MessageIdent* msgIdent, int s, A
 
     dataSize = AOSSi_BuildNegotiationMsg0(packetDataScratch->data);
     if (dataSize < 0) {
-        AOSSi_error = 3;
+        AOSSi_error = AOSS_ERROR_MSG0_BUILDFAIL;
         if (packetDataScratch != NULL) {
             AOSSi_Free(packetDataScratch);
         }
@@ -87,7 +77,7 @@ inline int AOSSi_SendNegotiationMsg0Inner(AOSSi_MessageIdent* msgIdent, int s, A
     memcpy(packetDataDst, packetDataScratch, dataSize);
 
     if (AOSSi_NameXor(encMsgIdent, 8, AOSSi_MELCO, 6) != 0) {
-        AOSSi_error = 2;
+        AOSSi_error = AOSS_ERROR_ALLOC;
         if (packetDataScratch != NULL)
             AOSSi_Free(packetDataScratch);
         return -1;
@@ -185,7 +175,7 @@ int AOSSi_SendKeyTransferMsg(void* _, AOSSi_MessageIdent* msgIdents, int s) {
     }
     memcpy(encMsgIdent, &msgIdents[1], 8);
     if (AOSSi_NameXor(encMsgIdent, 8, AOSSi_MELCO, 6) != 0) {
-        AOSSi_error = 2;
+        AOSSi_error = AOSS_ERROR_ALLOC;
         return -1;
     }
 
@@ -305,27 +295,6 @@ void AOSSi_InitCRC32Table(undefined4 _, u32* cur32Table) {
         *(cur32Table++) = tableVal;
     }
 }
-// inline u32 AOSSi_CRC32Step(u32 curr, u8 data) {
-//     return (curr >> 8) ^ AOSSi_CRC32Table[(u8)(curr ^ data)];
-// }
-// inline u32 AOSSi_CRC32(s32 dataSize, u8* data) {
-//     s32 i;
-//     u32 curr = 0xFFFFFFFF;
-//     AOSSi_InitCRC32Table(0, AOSSi_CRC32Table);
-//     for (i = 0; i < dataSize; i++) {
-//         curr = AOSSi_CRC32Step(curr, data[i]);
-//     }
-//     return curr ^ 0xFFFFFFFF;
-// }
-// inline u32 AOSSi_CRC32_UnsignedSize(u32 dataSize, void* data) {
-//     s32 i;
-//     u32 curr = 0xFFFFFFFF;
-//     AOSSi_InitCRC32Table(0, AOSSi_CRC32Table);
-//     for (i = 0; i < dataSize; i++) {
-//         curr = AOSSi_CRC32Step(curr, ((u8*)data)[i]);
-//     }
-//     return curr ^ 0xFFFFFFFF;
-// }
 
 void AOSSi_XorBufs(u8* to, u8* from, int size) {
     int j;

@@ -36,8 +36,7 @@ int AOSSi_sockfd = -1;  // lbl_81697200
 char AOSSi_MELCO[6] = "MELCO";
 int AOSSi_status = -1;
 
-void AOSSi_InitCRC32Table(undefined4 _, u32* randBuf);
-u32 AOSSi_CRC32(s32 dataSize, u8* data);
+u8 AOSSi_CRC32(u32 init, s32 dataSize, u8* data);
 
 inline void AOSS_EnsureSOClose() {
     if (AOSSi_sockfd != -1) {
@@ -93,38 +92,11 @@ inline void AOSSi_RNGXorRC4(void* in, u8* out, u32 dataSize, AOSSi_RC4InternalSt
     }
 }
 
-// void AOSSi_PRNGXorRC4Step(AOSSi_RC4InternalState* rc4State, u8* in, u8* out) {
-//     u8* buf;
-//     u8 valA, valB;
-//     u8 newOffsA, newOffsB;
-//     // u8* srcbuf;
-//     // u8* dstbuf;
-
-//     // u8* buf;
-//     // u8 newOffsA, newOffsB;
-//     // u8 valA, valB;
-
-//     buf = rc4State->perm;
-//     newOffsA = ((1 + rc4State->offsA) % rc4State->permLen);
-//     valA = buf[newOffsA];
-
-//     newOffsB = ((valA + rc4State->offsB) % rc4State->permLen);
-//     valB = buf[newOffsB];
-
-//     rc4State->offsA = newOffsA;
-//     rc4State->offsB = newOffsB;
-
-//     buf[newOffsB] = valA;
-//     buf[newOffsA] = valB;
-
-//     *out = buf[(valA + valB) % rc4State->permLen] ^ *in;
-// }
-
 inline void AOSSi_Crypt(void* in, u8* out, u32 dataSize, AOSSi_RC4InternalState* rc4State, u8* randSeed) {
-    int i;
-    u8 newOffsA, newOffsB;
-    u8* buf;
     u8 valA, valB;
+    u8* buf;
+    u8 newOffsA, newOffsB;
+    int i;
 
     memcpy(AOSSi_wepNegotiationKey, randSeed, 2);
     memcpy(AOSSi_wepNegotiationKey + 2, &AOSSi_sentMessageIdent, 8);
@@ -297,17 +269,17 @@ inline int AOSS_TryConnectToSSID(s16 tries, AOSSInfoSSID* ssidInfo, AOSSiConfig*
 
 inline void AOSSi_SetRetriesExceededErr(int negotiationState) {
     if (negotiationState == NEGOTIATION_STATE_UNK0) {
-        AOSSi_error = 0xf;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_SETUP;
     } else if (negotiationState == NEGOTIATION_STATE_KEY_TRANSFER) {
-        AOSSi_error = 0x10;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_KEYTRANSFER;
     } else if (negotiationState != NEGOTIATION_STATE_KEY_TRANSFER) {
-        AOSSi_error = 0x11;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_OTHER;
     } else if (negotiationState == NEGOTIATION_STATE_REBOOTING_STACK) {
-        AOSSi_error = 0x11;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_OTHER;
     } else if (negotiationState == NEGOTIATION_STATE_DONE) {
-        AOSSi_error = 0x11;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_OTHER;
     } else {
-        AOSSi_error = 0x11;
+        AOSSi_error = AOSS_ERROR_RETRIES_EXCEEDED_OTHER;
     }
 }
 
@@ -348,7 +320,7 @@ inline int AOSSi_Init_old_Cleanup(AOSSiConfig* cfg, int res) {
 
     if (res != 0) {
         switch (AOSSi_error) {
-            case 0x0f:
+            case AOSS_ERROR_RETRIES_EXCEEDED_SETUP:
                 statusValue = 0x03;
                 break;
             case 0x10:
@@ -411,8 +383,6 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
     int res;
     s64 pollDelaySecsTicks;
     s64 pollDelayMicrosTicks;
-    u32 uVar15;
-    u16 i16;
     int i;
     u32 remMs;
 
@@ -458,7 +428,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
         selectInterval = 2000;
 
     memset(&AOSSi_sentMessageIdent, 0, 8);
-    AOSSi_error = 1;
+    AOSSi_error = AOSS_ERROR_OK;
     memset(&AOSSi_internalState, 0, 0x1c);
     AOSSi_internalState.deviceName = cfg->productInfo.deviceName;
     AOSSi_internalState.prodInfoDataLen = cfg->productInfo.dataLen;
@@ -468,7 +438,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
     AOSSi_internalState.gateway = ADDR_32(192, 168, 11, 1);
     AOSSi_internalState.unk_0x18 = 0;
     if ((AOSSi_internalState.allowedModes & AOSS_MODE_WEP40) != AOSS_MODE_WEP40) {
-        AOSSi_error = 0x13;
+        AOSSi_error = AOSS_ERROR_WEP40_UNSUPPORTED;
         AOSS_InitFail(cfg, 0x0f);
     }
 
@@ -522,7 +492,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
     setNcdIpAddrRes =
         AOSSi_SetNCDIPAddr(ADDR_32(192, 168, 11, 101), ADDR_32(255, 255, 255, 0), ADDR_32(192, 168, 11, 1), ADDR_32(0, 0, 0, 0), ADDR_32(0, 0, 0, 0));
     if (setNcdIpAddrRes != 0) {
-        AOSSi_error = 0xc;
+        AOSSi_error = AOSS_ERROR_SET_IPADDR_FAIL;
         AOSS_InitFail(cfg, 0x0f);
     }
     if (setNcdIpAddrRes != 0)
@@ -559,7 +529,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
     if (AOSSi_sockfd < 0) {
         AOSS_InitFail(cfg, 0x0f);
     } else if (unaff_r14 < 0) {
-        AOSSi_error = 0xb;
+        AOSSi_error = AOSS_ERROR_UNK_FAIL_11;
         AOSS_InitFail(cfg, 0x0f);
     }
     memset(&bindLoc, 0, 8);
@@ -576,7 +546,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
 
     while (TRUE) {
         piVar1 = AOSSi_packetBuf;
-        memset(auStack_d8, 0, 0x14);
+        memset(auStack_d8, 0, sizeof(auStack_d8));
         auStack_d8[4] = defaults.defaultAddr;
         auStack_d8[0] = defaults.defaultGateway;
         do {
@@ -588,7 +558,7 @@ int AOSS_Init_old(AOSSiConfig* cfg) {
                     AOSS_InitFail(cfg, 0x0f);
 
                 if (AOSS_SetIPAddr(AOSS_GetIPAddr(AOSSi_internalState.gateway, AOSSi_internalState.netmask)) != 0) {
-                    AOSSi_error = 0xc;
+                    AOSSi_error = AOSS_ERROR_SET_IPADDR_FAIL;
                     AOSS_InitFail(cfg, 0x0f);
                 }
                 AOSSi_internalState.unk_0x18 = 1;
@@ -950,6 +920,25 @@ inline int AOSSi_CheckMsgIdent(AOSS_Struct8C* packet, AOSSi_MessageIdent* msgIde
     return res;
 }
 
+inline int AOSSi_HandleFinishFail(u32* data) {
+    if (SONtoHl(*data) == -2) {
+        AOSSi_error = AOSS_ERROR_ROUTER_FAIL_20;
+        return NEGOTIATION_STATE_ERR;
+    } else if (SONtoHl(*data) == -3) {
+        AOSSi_error = AOSS_ERROR_ROUTER_FAIL_21;
+        return NEGOTIATION_STATE_ERR;
+    } else {
+        AOSSi_error = AOSS_ERROR_ROUTER_FAIL_OTHER;
+        return NEGOTIATION_STATE_ERR;
+    }
+}
+
+#define SHORT_CIRCUIT_IF(COND, STATE_VAR, COUNT_VAR)                                                                                                 \
+    if (COND) {                                                                                                                                      \
+        (*COUNT_VAR)++;                                                                                                                              \
+        return STATE_VAR;                                                                                                                            \
+    }
+
 int AOSSi_HandleNegotiation0Phase(int state, AOSS_Struct8C* packet, int* count, AOSSi_MessageIdent* msgIdents) {
     int useEncryption;
     u16 mode;
@@ -959,48 +948,30 @@ int AOSSi_HandleNegotiation0Phase(int state, AOSS_Struct8C* packet, int* count, 
     AOSSi_ChunkedPacketData* packetData;
 
     // Check that we're in the right state to handle this type of message
-    if (state != NEGOTIATION_STATE_UNK0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(state != NEGOTIATION_STATE_UNK0, state, count);
 
     packetData = (AOSSi_ChunkedPacketData*)&packet->recvPacket.packetData;
 
     // Check that we're actually the intended target of the message
-    if (AOSSi_CheckMsgIdent(packet, &msgIdents[0]) < 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(AOSSi_CheckMsgIdent(packet, &msgIdents[0]) < 0, state, count);
 
     // Check that the packet isn't empty
-    if (SONtoHs(packetData->dataSize) == 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(SONtoHs(packetData->dataSize) == 0, state, count);
 
     // Fail if we received a finish command already
     if (packetData->cmd == NEGOTIATION_CMD_FINISH) {
         finishData = (u32*)packetData->data;
-        if (SONtoHl(*finishData) == -2) {
-            AOSSi_error = 0x14;
-        } else if (SONtoHl(*finishData) == -3) {
-            AOSSi_error = 0x15;
-        } else {
-            AOSSi_error = 0x18;
-        }
+        AOSSi_HandleFinishFail(finishData);
         return NEGOTIATION_STATE_ERR;
     }
 
     // Check 5
-    if (packetData->cmd != NEGOTIATION_CMD_PHASE0_INFO_RECV) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(packetData->cmd != NEGOTIATION_CMD_PHASE0_INFO_RECV, state, count);
 
     handleRes = AOSSi_HandleNegotiation0Packet((AOSSi_ChunkedPacketData*)packetData->data, &AOSSi_extraConfig);
     if (handleRes < 0) {
         if (handleRes == -2) {
-            AOSSi_error = 0x16;
+            AOSSi_error = AOSS_ERROR_ROUTER_FAIL_22;
             return NEGOTIATION_STATE_ERR;
         } else {
             (*count)++;
@@ -1024,42 +995,26 @@ int AOSSi_HandleKeyTransferPhase(int state, AOSS_Struct8C* packet, int* count, A
     AOSSi_ChunkedPacketData* packetData;
 
     // Check that we're in the right state to handle this type of message
-    if (state != NEGOTIATION_STATE_KEY_TRANSFER) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(state != NEGOTIATION_STATE_KEY_TRANSFER, state, count);
 
     packetData = (AOSSi_ChunkedPacketData*)&packet->recvPacket.packetData;
 
     // Check that we're actually the intended target of the message
-    if (AOSSi_CheckMsgIdent(packet, &msgIdents[1]) < 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(AOSSi_CheckMsgIdent(packet, &msgIdents[1]) < 0, state, count);
 
     // Check that the packet isn't empty
-    if (SONtoHs(packetData->dataSize) == 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(SONtoHs(packetData->dataSize) == 0, state, count);
 
     // Fail if we received a finish command already
     if (packetData->cmd == NEGOTIATION_CMD_FINISH) {
-        if (SONtoHl(*(u32*)(packetData->data)) == -2) {
-            AOSSi_error = 0x14;
-        } else {
-            AOSSi_error = SONtoHl(*(u32*)(packetData->data)) == -3 ? 0x15 : 0x18;
-        }
+        AOSSi_HandleFinishFail((u32*)packetData->data);
         return NEGOTIATION_STATE_ERR;
     }
 
     // Logic
     memset(&AOSSi_sparseWireless, 0, sizeof(AOSSi_sparseWireless));
     handleRes = AOSSi_HandleKeyTransferPacket(0, packetData, SONtoHs(packet->recvPacket.dataSize), AOSSi_sparseWireless, &AOSSi_extraConfig);
-    if (handleRes < 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(handleRes < 0, state, count);
 
     if ((AOSSi_internalState.negotiatedModes & AOSSi_internalState.allowedModes) == AOSS_MODE_NONE) {
         return state;
@@ -1070,55 +1025,55 @@ int AOSSi_HandleKeyTransferPhase(int state, AOSS_Struct8C* packet, int* count, A
 }
 
 int AOSSi_HandleFinishNegotiation(int state, AOSS_Struct8C* packet, int* count, AOSSi_MessageIdent* msgIdents) {
-    int iVar6;
-
     AOSSi_ChunkedPacketData* packetData;
 
     // Check that we're in the right state to handle this type of message
-    if (state != NEGOTIATION_STATE_REBOOTING_STACK) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(state != NEGOTIATION_STATE_REBOOTING_STACK, state, count);
 
     packetData = (AOSSi_ChunkedPacketData*)&packet->recvPacket.packetData;
 
     // Check that we're actually the intended target of the message
-    if (AOSSi_CheckMsgIdent(packet, &msgIdents[2]) < 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(AOSSi_CheckMsgIdent(packet, &msgIdents[2]) < 0, state, count);
 
     // Check 4
-    if (packetData->cmd != NEGOTIATION_CMD_FINISH) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(packetData->cmd != NEGOTIATION_CMD_FINISH, state, count);
 
     // Check that the packet isn't empty
-    if (SONtoHs(packetData->dataSize) == 0) {
-        (*count)++;
-        return state;
-    }
+    SHORT_CIRCUIT_IF(SONtoHs(packetData->dataSize) == 0, state, count);
 
     // Logic
     if (SONtoHl(*(u32*)packetData->data) == 0) {
         return NEGOTIATION_STATE_DONE;
     } else {
-        if (SONtoHl(*(u32*)packetData->data) == -2) {
-            AOSSi_error = 0x14;
-            return NEGOTIATION_STATE_ERR;
-        } else if (SONtoHl(*(u32*)packetData->data) == -3) {
-            AOSSi_error = 0x15;
-            return NEGOTIATION_STATE_ERR;
-        } else {
-            AOSSi_error = 0x18;
-            return NEGOTIATION_STATE_ERR;
-        }
+        return AOSSi_HandleFinishFail((u32*)packetData->data);
     }
 }
 
 int AOSSi_CheckMsgIdentValid(u16 negotiationPhase, AOSSi_MessageIdent* msgIdent);
+inline int AOSSi_DecryptMsg(AOSSi_PacketData* packetData, int dataSize, u8* outBuf, u8 expectedCrc32) {
+    u8 calculatedCrc32;
 
+    AOSSi_MessageIdent msgIdent;
+    AOSSi_RC4InternalState rc4State;
+
+    rc4State.perm = AOSSi_Alloc(dataSize);
+    if (rc4State.perm == NULL) {
+        AOSSi_error = AOSS_ERROR_ALLOC;
+        return -1;
+    } else {
+        AOSSi_Crypt(packetData->enc.data, outBuf, dataSize, &rc4State, packetData->enc.randSeed);
+
+        calculatedCrc32 = AOSSi_CRC32(0xFFFFFFFF, dataSize, outBuf);
+        if (calculatedCrc32 != expectedCrc32) {
+            AOSSi_error = AOSS_ERROR_CRC_MISMATCH;
+            AOSSi_Free(rc4State.perm);
+            return -1;
+        } else {
+            AOSSi_Free(rc4State.perm);
+            return 0;
+        }
+    }
+}
 int AOSSi_DecryptNegotiationMsg(AOSSiSOPacket* packet) {
     int ret;
     u8 expectedCrc32;
@@ -1128,6 +1083,7 @@ int AOSSi_DecryptNegotiationMsg(AOSSiSOPacket* packet) {
     u8 calculatedCrc32;
 
     int dataSize;
+    int initialCRC32;
 
     AOSSi_MessageIdent msgIdent;
     AOSSi_RC4InternalState rc4State;
@@ -1137,7 +1093,7 @@ int AOSSi_DecryptNegotiationMsg(AOSSiSOPacket* packet) {
 
     memcpy(&msgIdent, &packet->msgIdent, 8);
     if (AOSSi_NameXor((u8*)&msgIdent, 8, AOSSi_MELCO, strlen(AOSSi_MELCO)) == -1) {
-        AOSSi_error = 2;
+        AOSSi_error = AOSS_ERROR_ALLOC;
         return -100;
     }
 
@@ -1155,39 +1111,18 @@ int AOSSi_DecryptNegotiationMsg(AOSSiSOPacket* packet) {
     dataSize = SONtoHs(packetData->enc.dataSize);
     unencPacketData = (u8*)AOSSi_Alloc(dataSize);
     if (unencPacketData == NULL) {
-        AOSSi_error = 2;
+        AOSSi_error = AOSS_ERROR_ALLOC;
         return 100;
     }
-    expectedCrc32 = packet->crc32;
-    rc4State.perm = AOSSi_Alloc(dataSize);
-    if (rc4State.perm == NULL) {
-        ret = -1;
-        AOSSi_error = 2;
-        goto FINISH;
-    }
 
-    AOSSi_Crypt(packetData->enc.data, unencPacketData, dataSize, &rc4State, packetData->enc.randSeed);
-    // memcpy(AOSSi_wepNegotiationKey, packetData->enc.randSeed, 2);
-    // memcpy(AOSSi_wepNegotiationKey + 2, &AOSSi_sentMessageIdent, 8);
+    // expectedCrc32 = packet->crc32;
+    ret = AOSSi_DecryptMsg(packetData, dataSize, unencPacketData, packet->crc32);
 
-    // AOSSi_KeySchedRC4(&rc4State, AOSSi_wepNegotiationKey, 10, dataSize);
-    // AOSSi_RNGXorRC4(packetData->enc.data, unencPacketData, dataSize, &rc4State);
-
-    calculatedCrc32 = AOSSi_CRC32(dataSize, unencPacketData);
-    if (calculatedCrc32 != expectedCrc32) {
-        AOSSi_error = 0x12;
-        AOSSi_Free(rc4State.perm);
-        ret = -1;
-    } else {
-        AOSSi_Free(rc4State.perm);
-        ret = 0;
-    }
-
-FINISH:
+    // FINISH:
     if (ret < 0) {
         AOSSi_Free(unencPacketData);
         ret = 200;
-        if (AOSSi_error == 2) {
+        if (AOSSi_error == AOSS_ERROR_ALLOC) {
             ret = 100;
         }
     } else {
@@ -1427,10 +1362,8 @@ int AOSSi_HandleKeyTransferWPA(AOSSi_KeyTransferPacketChunk* baseChunk, AOSSiSpa
     return 0;
 }
 int AOSSi_HandleKeyTransferUnknown(AOSSi_KeyTransferPacketChunk* buf, AOSSi_Struct0x5b8* output, int ifIdx) {
-    u32 subchunkSize;
-
-    subchunkSize = SONtoHs(buf->subchunks->dataSize);
-    if ((int)subchunkSize <= 0) {
+    s32 subchunkSize = SONtoHs(buf->subchunks->dataSize);
+    if (subchunkSize <= 0) {
         return -1;
     }
     if (buf->subchunks->cmd != KEYTRANS_CMD_UNKPROTOCOL_DATA) {
@@ -1539,12 +1472,12 @@ inline int AOSSi_SendFinishNegotiationMsg(void* _, AOSSi_MessageIdent* msgIdents
 inline u32 AOSSi_CRC32Step(u32 curr, u8 data) {
     return (curr >> 8) ^ AOSSi_CRC32Table[(u8)(curr ^ data)];
 }
-inline u32 AOSSi_CRC32(s32 dataSize, u8* data) {
+inline u8 AOSSi_CRC32(u32 init, s32 dataSize, u8* data) {
     s32 i;
-    u32 curr = 0xFFFFFFFF;
+    // u32 curr = init;
     AOSSi_InitCRC32Table(0, AOSSi_CRC32Table);
     for (i = 0; i < dataSize; i++) {
-        curr = AOSSi_CRC32Step(curr, data[i]);
+        init = AOSSi_CRC32Step(init, data[i]);
     }
-    return curr ^ 0xFFFFFFFF;
+    return init ^ 0xFFFFFFFF;
 }

@@ -25,6 +25,8 @@ static u8 AOSSi_ip_netmask[4];  // lbl_81698C40
 static u8 AOSSi_ip_addr[4];     // lbl_81698C3C
 BOOL AOSSi_cancel_flag;         // AOSSi_cancel_flag
 
+#define SCAN_BUF_SIZE 0x3200
+
 void AOSSi_Cancel() {
     AOSSi_cancel_flag = TRUE;
 }
@@ -66,7 +68,6 @@ void AOSSi_CopyIP(u8* ip8Ptr, u32 ip32) {
         ip8Ptr++;
     }
 }
-// #define AOSSi_CopyIP(IP8_PTR, IP32) AOSS_813FD25C(IP8_PTR, IP32);
 
 int AOSSi_SetNCDIPAddr(u32 addr, u32 netmask, u32 gateway, u32 dns1, u32 dns2) {
     AOSSi_CopyIP(AOSSi_ip_addr, addr);
@@ -158,22 +159,22 @@ int AOSSi_WLANGetBSSList(AOSSiBSSList** bssListOut) {
     if (WD_GetInfo(&wdinfo) == 0) {
         memcpy(macaddr, wdinfo.MAC, 6);
     }
-    scanBuf = AOSSi_Alloc(0x3200);
+    scanBuf = (u16*)AOSSi_Alloc(SCAN_BUF_SIZE);
     if (scanBuf) {
-        memset(scanBuf, 0, 0x3200);
+        memset(scanBuf, 0, SCAN_BUF_SIZE);
 
         scanParams.channelBit = wdinfo.enableChannel;
         scanParams.maxChannelTime = 40;
-
         memset(scanParams.bssid, 0xFF, sizeof(scanParams.bssid));
+
         scanParams.type = 0;
         scanParams.ssidLength = 0;
         memset(scanParams.ssid, 0, 0x20);
-        memset(scanParams.ssidMask, 0xff, 0x20);
+        memset(scanParams.ssidMask, 0xFF, 0x20);
 
         while (TRUE) {
-            scanRet = WD_Scan(&scanParams, (u8*)scanBuf, 0x3200);
-            if (scanRet != 0 && scanRet != 0x80008004)
+            scanRet = WD_Scan(&scanParams, (u8*)scanBuf, SCAN_BUF_SIZE);
+            if (scanRet != 0 && (u32)scanRet != 0x80008004)
                 break;
 
             bssCount = *scanBuf;
@@ -193,7 +194,7 @@ int AOSSi_WLANGetBSSList(AOSSiBSSList** bssListOut) {
                     memcpy(bssList->bss[bssIdx].BSSID, currBss->bssid, 6);
 
                     rateCount = 0;
-                    for (rateIdx = 0; rateIdx < 0xc; rateIdx++) {
+                    for (rateIdx = 0; rateIdx < ARRAY_LENGTH(AOSSi_supportedRates); rateIdx++) {
                         if (currBss->rateSet.support & AOSSi_supportedRates[rateIdx].idx) {
                             bssList->bss[bssIdx].ratesBuf[rateCount] = AOSSi_supportedRates[rateIdx].value;
                             if (currBss->rateSet.basic & AOSSi_supportedRates[rateIdx].idx) {
@@ -248,6 +249,7 @@ int AOSSi_WLANGetBSSList(AOSSiBSSList** bssListOut) {
         cleanupAttempts = cleanupAttempts + 1;
         AOSSi_SleepInternal(10);
     }
+
 UNLOCK_AND_CLEANUP:
     while (NCDUnlockWirelessDriver(lockID) != 0) {
         if (unlockAttempts > 10) {
@@ -265,12 +267,6 @@ inline void AOSSi_ClearIfCfg(NCDIfConfig* ifcfg) {
     ifcfg->selectedMedia = 1;
     ifcfg->netif.wireless.rateset = 0;
     ifcfg->netif.wireless.configMethod = 0;
-}
-
-inline void AOSSi_WLANSetupForNone(NCDIfConfig* ifcfg, u32* in) {
-    if (in[10] == 0) {
-        ifcfg->netif.wireless.config.manual.privacy.mode = NCD_MODE_NONE;
-    }
 }
 
 inline void AOSSi_SetupIpCfg(NCDIpConfig* ipcfg) {
