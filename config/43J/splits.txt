@@ -632,7 +632,7 @@ src/scene/kitayamaTest/iplKitayamaTest.cpp:
 	.text       start:0x813BD2F0 end:0x813BDCC8
 	.data       start:0x816803E8 end:0x81680660
 
-src/scene/kitayamaTest/iplNandSDWorker_AutoTest.cpp:
+src/scene/kitayamaTest/nandsdworker_autotest.cpp:
 	.text       start:0x813BDCC8 end:0x813BF5D8
 	.data       start:0x81680660 end:0x81680C60
 
@@ -947,14 +947,14 @@ src/scene/textWriter/iplTextWriter.cpp:
 src/bannerSound/AudioWavePlayer.cpp:
 	.text       start:0x8140C168 end:0x8140CE40
 	.data       start:0x816894A0 end:0x816894E0
-	.sdata2     start:0x816C43A0 end:0x816C43A8
+	.sdata2     start:0x816C43A0 end:0x816C43B0
 
 src/bannerSound/AxAdpcmPlayer.cpp:
 	.bss        start:0x810C0C80 end:0x810C2580
 	.text       start:0x8140CE40 end:0x8140DA50
 	.ctors      start:0x816363E8 end:0x816363EC
 	.data       start:0x816894E0 end:0x81689500
-	.sdata2     start:0x816C43A8 end:0x816C43C0
+	.sdata2     start:0x816C43B0 end:0x816C43C0
 	.sdata      start:0x816C6990 end:0x816C6998
 	.sbss       start:0x816C83E0 end:0x816C83F0
 
@@ -1248,7 +1248,7 @@ src/channelScript/systemmenu/iplCSAnim.cpp:
 	.text       start:0x8145EBF8 end:0x8145F494
 	.rodata     start:0x816409C0 end:0x81640A68
 	.data       start:0x8169B1D8 end:0x8169B288
-	.sdata2     start:0x816C4708 end:0x816C4708
+	.sdata2     start:0x816C4700 end:0x816C4708
 	.sdata      start:0x816C7070 end:0x816C7098
 
 src/channelScript/systemmenu/iplCSSound.cpp:
@@ -2659,13 +2659,13 @@ libs/RVL_SDK/src/db/db.c:
 
 libs/RVL_SDK/src/vi/vi.c:
 	.bss        start:0x81125F10 end:0x81126080
-	.text       start:0x81564C8C end:0x815678AC
+	.text       start:0x81564C8C end:0x81567814
 	.data       start:0x816B0498 end:0x816B09F0
 	.sdata      start:0x816C7598 end:0x816C75B8
 	.sbss       start:0x816C8828 end:0x816C88D8
 
 libs/RVL_SDK/src/vi/i2c.c:
-	.text       start:0x815678AC end:0x81568230
+	.text       start:0x81567814 end:0x81568230
 	.sdata      start:0x816C75B8 end:0x816C75C0
 	.sbss       start:0x816C88D8 end:0x816C88E0
 

@@ -47,7 +47,7 @@ namespace ipl {
         smArg.mpMem1Arena = (void*)0x80080000;
         smArg.mMem1ArenaSize = 0xCC0000;
 
-        smArg.mpChannelArena = (void*)0x80B40000;
+        smArg.mpChannelArena = (void*)((u32)smArg.mpMem1Arena + smArg.mMem1ArenaSize - 0x200000);
         smArg.mpMem1Root = EGG::ExpHeap::create((void*)0x80D40000, 0x340000, MEM_HEAP_OPT_DEBUG_FILL);
 
         OSSetMEM1ArenaLo((void*)0x81080000);
@@ -590,7 +590,7 @@ namespace ipl {
         createAppHeap_();
 
         // Allocate work buffer for Banner Sound Player
-        pBSWaveBuffer = getMem1Sys()->alloc(0x3000, DEFAULT_ALIGN);
+        pBSWaveBuffer = (s16*)getMem1Sys()->alloc(SimpleWavePlayer::wsize, DEFAULT_ALIGN);
 
         OSSetSwitchThreadCallback(cbThreadSwitch);
 
@@ -631,7 +631,7 @@ namespace ipl {
         }
 
         // Delete homebrew titles and exploits
-        utility::ESMisc::DeleteUnauthorizedData(getTreasureHeap());
+        utility::ESMisc::InitSavedata(getTreasureHeap());
 
         // Task threads
         smArg.mpTask1 = EGG::TaskThread::create(0x40, 19, 0x10000, getMem1Sys());
@@ -732,7 +732,7 @@ namespace ipl {
 
 #if defined(KOREAN_BUILD) || !defined(TURN_OFF_CK2_VERIFY)
         // And finally... homebrew's fear.
-        BOOL hasKoreanKey = ES_VerifyCK2() == ES_ERR_OK;
+        BOOL hasKoreanKey = ES_VerifyNewCommonKey() == ES_ERR_OK;
         if (hasKoreanKey) {
             IPLErrorLogAndDisplay(MESG_ERR_KEY2, "ES", hasKoreanKey, 1446);
         }
@@ -1218,8 +1218,8 @@ namespace ipl {
         return smArg.mpRandom;
     }
 
-    s32 System::getLanguage() {
-        s32 lang = SCGetLanguage();
+    u32 System::getLanguage() {
+        u32 lang = SCGetLanguage();
         s32 region = getRegion();
 
         switch (region) {
@@ -1230,25 +1230,30 @@ namespace ipl {
                 }
                 break;
             }
-            case SC_PRODUCT_AREA_JPN:
+            case SC_PRODUCT_AREA_JPN: {
                 lang = SC_LANG_JAPANESE;
                 break;
-            case SC_PRODUCT_AREA_EUR:
+            }
+            case SC_PRODUCT_AREA_EUR: {
                 // Fallback to english if the language is not available for European consoles.
                 if (lang >= (SC_LANG_DUTCH + 1) || lang < SC_LANG_GERMAN) {
                     lang = SC_LANG_ENGLISH;
                 }
                 break;
-            case SC_PRODUCT_AREA_KOR:
+            }
+            case SC_PRODUCT_AREA_KOR: {
                 lang = SC_LANG_KOREAN;
                 break;
-            case SC_PRODUCT_AREA_CHN:
+            }
+            case SC_PRODUCT_AREA_CHN: {
                 lang = SC_LANG_SIMP_CHINESE;
                 break;
-            default:
+            }
+            default: {
                 // Fallback to enlgish if the language is invalid.
                 lang = SC_LANG_ENGLISH;
                 break;
+            }
         }
 
         return lang;

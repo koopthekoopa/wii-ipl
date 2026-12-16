@@ -7,7 +7,7 @@
 
 #ifdef __cplusplus
 extern "C" {
-#endif  // __cplusplus
+#endif
 
 /* thanks to Dolphin emulator and WiiBrew */
 
@@ -100,6 +100,6 @@ BOOL WDiFindVendorSpecificIE(WDVendorInfoElement** outIE, u32* outIELength, WDBs
 
 #ifdef __cplusplus
 }
-#endif  // __cplusplus
+#endif
 
 #endif  // REVOLUTION_WD_H

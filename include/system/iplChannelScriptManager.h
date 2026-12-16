@@ -17,6 +17,13 @@
 
 namespace ipl {
     namespace channel {
+        // here to avoid typing in long namespaces constantly :P
+        enum {
+            CHANS_VM_ALT_SND_STATE_UNAVAILABLE = 0,
+            CHANS_VM_ALT_SND_STATE_UNK1,
+            CHANS_VM_ALT_SND_STATE_PLAY,
+        };
+
         class ChannelScriptManager {
         public:
             typedef struct CSData {
@@ -44,12 +51,16 @@ namespace ipl {
             void setData(const CSData& data);
 
             void setAltBannerSound(void* sndData, u32 sndLength);
+            void setAltBannerSoundState(s32 state) { mAltSoundState = state; }
             BOOL isValidAddr(void* addr);
 
             static void calcCSThread();
 
             CSData& getData() { return mCSData; }
             EGG::Heap* getHeap() { return mpHeap; }
+
+            int getAltSoundState() { return mAltSoundState; }
+            void setAltSoundState(int state) { mAltSoundState = state; }
 
         private:
             enum {
@@ -66,12 +77,6 @@ namespace ipl {
                 CHANS_VM_MSG_STATE_UNK2,
                 CHANS_VM_MSG_STATE_UNK3,
                 CHANS_VM_MSG_STATE_UNK4,
-            };
-
-            enum {
-                CHANS_VM_ALT_SND_STATE_UNAVAILABLE = 0,
-                CHANS_VM_ALT_SND_STATE_UNK1,
-                CHANS_VM_ALT_SND_STATE_PLAY,
             };
 
             u8* mpChansWork;  // 0x00

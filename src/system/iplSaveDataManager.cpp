@@ -17,12 +17,12 @@
 
 namespace ipl {
     // clang-format off
-    #define DISK_CHANNEL        CHANNEL_INFO(channel::PRIMARY_TYPE_DISK,    channel::SECONARY_TYPE_SYSTEM, 0x0000000F, 0)
-    #define NIGAOE_CHANNEL      CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, 0x0000000E, TITLE_NIGAOE_ALL)
-    #define PHOTO_CHANNEL       CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, 0x0000000E, TITLE_PHOTO_ALL)
-    #define SHOPPING_CHANNEL    CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, 0x0000000E, TITLE_SHOPPING_ALL)
-    #define WEATHER_CHANNEL     CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, 0x0000000E, TITLE_WEATHER_ALL)
-    #define NEWS_CHANNEL        CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, 0x0000000E, TITLE_NEWS_ALL)
+    #define DISK_CHANNEL        CHANNEL_INFO(channel::PRIMARY_TYPE_DISK,    channel::SECONARY_TYPE_SYSTEM, SCENE_DISK_CHANNEL,   0)
+    #define NIGAOE_CHANNEL      CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, SCENE_NORMAL_CHANNEL, TITLE_NIGAOE_ALL)
+    #define PHOTO_CHANNEL       CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, SCENE_NORMAL_CHANNEL, TITLE_PHOTO_ALL)
+    #define SHOPPING_CHANNEL    CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, SCENE_NORMAL_CHANNEL, TITLE_SHOPPING_ALL)
+    #define WEATHER_CHANNEL     CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, SCENE_NORMAL_CHANNEL, TITLE_WEATHER_ALL)
+    #define NEWS_CHANNEL        CHANNEL_INFO(channel::PRIMARY_TYPE_CHANNEL, channel::SECONARY_TYPE_SYSTEM, SCENE_NORMAL_CHANNEL, TITLE_NEWS_ALL)
     #define NO_CHANNEL          CHANNEL_INFO_NULL
 
     #define DEFAULT_CHANNEL_COUNT 6
@@ -509,12 +509,12 @@ namespace ipl {
                 } else {
                     ESTmdView* tmd = NULL;
                     ret = utility::ESMisc::GetTmdView(mpHeap, titleId, &tmd);
-                    if (ret != ES_ERR_OK && ret != ES_ERR_NO_TMD_FILE_FOUND) {
+                    if (ret != ES_ERR_OK && ret != ES_ERR_NO_TMD_FILE) {
                         IPLErrorLogAndDisplay(MESG_ERR_FILE, "ES", ret, 1138);
                     }
 
-                    if (ret == ES_ERR_NO_TMD_FILE_FOUND || utility::ESMisc::checkContentsNum(titleId, tmd)) {
-                        if (ret != ES_ERR_OK && ret != ES_ERR_NO_TMD_FILE_FOUND) {
+                    if (ret == ES_ERR_NO_TMD_FILE || utility::ESMisc::checkContentsNum(titleId, tmd)) {
+                        if (ret != ES_ERR_OK && ret != ES_ERR_NO_TMD_FILE) {
                             IPLErrorLogAndDisplay(MESG_ERR_FILE, "ES", ret, 1149);
                         }
                         result = FALSE;

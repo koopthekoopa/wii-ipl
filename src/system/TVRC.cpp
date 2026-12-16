@@ -67,6 +67,42 @@ namespace LibTVRC {
 
     OSTime _tickT;
     OSTime _tickWait[2];
+
+    void __FTVRCLoop0Handler(OSAlarm *alarm, OSContext *ctx) {
+        return;
+    }
+
+    void __FTVRCLoop1Handler(OSAlarm *alarm, OSContext *ctx) {
+        if (_ctCombo != 0 && _isActive != 0) {
+            if (_func1state == -1) {
+                _unitStartTime = OSGetTime();
+                _func1state = 0;
+            }
+
+            if (_isLastOnOff != 0) {
+                _unitLastTime = OSGetTime();
+
+                if (_func1state == 0) {
+                    WPADSetSensorBarPower(TRUE);
+                    _func1state = 1;
+                    OSSetAlarm(&_alarm, _tickWait[1], __FTVRCLoop1Handler);
+                    return;
+                }
+
+                BOOL active = (int)(_unitLastTime - _unitStartTime) < (int)(*(u32*)&_tickT * _ctCombo);
+                WPADSetSensorBarPower(FALSE);
+                _func1state = 0;
+                if (active) {
+                    OSSetAlarm(&_alarm, _tickWait[0], __FTVRCLoop1Handler);
+                } else {
+                    OSSetAlarm(&_alarm, _tickWait[0], __FTVRCLoop0Handler);
+                }
+            } else {
+                WPADSetSensorBarPower(FALSE);
+                OSSetAlarm(&_alarm, *(u32*)&_tickT * _ctCombo, __FTVRCLoop0Handler);
+            }
+        }
+    }
 }  // namespace LibTVRC
 
 using namespace LibTVRC;
@@ -100,7 +136,6 @@ BOOL TVRCSetModelType(int makerID, int typeNo, void* pFileData, int length) {
     char dirName[16];
 
     ARCFileInfo file;
-    int fileLen;
 
     if (_isInitialized == FALSE || _database.archiveStartAddr == NULL) {
         return FALSE;
@@ -117,7 +152,11 @@ BOOL TVRCSetModelType(int makerID, int typeNo, void* pFileData, int length) {
         _lastError = 6;
         return FALSE;
     }
-    while (ARCReadDir(&dir, &dirEntry) && typeNo >= 0) {
+    int curType = typeNo;
+    while (ARCReadDir(&dir, &dirEntry)) {
+        if (--curType < 0) {
+            break;
+        }
     }
     ARCCloseDir(&dir);
 
@@ -125,7 +164,7 @@ BOOL TVRCSetModelType(int makerID, int typeNo, void* pFileData, int length) {
         _lastError = 6;
         return FALSE;
     }
-    fileLen = ARCGetLength(&file);
+    int fileLen = ARCGetLength(&file);
     if (fileLen > length) {
         _lastError = 7;
         return FALSE;

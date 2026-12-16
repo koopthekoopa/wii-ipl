@@ -3896,27 +3896,27 @@ namespace ipl {
                     snd::getSystem()->startSE("WIPL_SE_CHAR_DELETE_ERROR");
                     break;
                 case 0x0a:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_MONO);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_MONO);
                     snd::getSystem()->startSE("WIPL_SE_OUTPUT_MODE_SELECT");
                     break;
                 case 0x0b:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_STEREO);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_STEREO);
                     snd::getSystem()->startSE("WIPL_SE_OUTPUT_MODE_SELECT");
                     break;
                 case 0x0c:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_SURROUND);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_SURROUND);
                     snd::getSystem()->startSE("WIPL_SE_OUTPUT_MODE_SELECT");
                     break;
                 case 0x1e:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_MONO);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_MONO);
                     snd::getSystem()->startSE("WIPL_SE_CANCEL");
                     break;
                 case 0x1f:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_STEREO);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_STEREO);
                     snd::getSystem()->startSE("WIPL_SE_CANCEL");
                     break;
                 case 0x20:
-                    snd::getSystem()->setOutputMode(snd::EAUDIO_OUTPUT_MODE_SURROUND);
+                    snd::getSystem()->setOutputMode(snd::AUDIO_OUTPUT_MODE_SURROUND);
                     snd::getSystem()->startSE("WIPL_SE_CANCEL");
                     break;
             }
