@@ -13,9 +13,8 @@ namespace ipl {
         public:
             APScanThread();
 
-            virtual ~APScanThread();      // 0x08
-            virtual void* Run();          // 0x0C
-            virtual void unk_0x2C() = 0;  // 0x2C (unused or the same crap as 4.3K iplBackMenu)
+            virtual ~APScanThread();  // 0x08
+            virtual void* Run();      // 0x0C
 
             void setResultData(unsigned short* buffer);
             void setParam();

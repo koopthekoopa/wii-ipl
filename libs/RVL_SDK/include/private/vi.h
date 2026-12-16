@@ -13,6 +13,7 @@ void __VIGetAdjustingValues(s16* x, s16* y);
 void __VIGetCurrentPosition(s16* x, s16* y);
 void __VIDisableDimming();
 BOOL __VISetAutoDimming();
+void __VISetRGBModeImm();
 u32 __VISetDimmingCountLimit(u32 limit);
 u32 __VISetDVDStopMotorCountLimit(u32 limit);
 BOOL __VIResetDev0Idle();
